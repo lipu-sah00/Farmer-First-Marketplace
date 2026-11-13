@@ -165,3 +165,19 @@
         grid-template-columns: repeat(4, minmax(0, 1fr));
     }
 }
+
+.village-card {
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.village-card:has(.village-radio:checked) {
+  border: 2px solid #198754 !important;
+  background: #eaf7ef;
+}
+
+.village-radio {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}

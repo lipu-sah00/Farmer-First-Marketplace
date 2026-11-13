@@ -190,26 +190,67 @@ function renderView(view, callback) {
                                     // Sub Mandi Locations
                                     // =========================
 
-                                    getSubMandiLocations(location.Rural_block[0])
-                                        .then((subLocations) => {
+getSubMandiLocations(location.Rural_block[0])
+  .then((subLocations) => {
 
-                                            if (subLocations?.NAME?.length) {
+    const villages = subLocations?.village || {};
 
-                                                subLocationSelect.innerHTML =
-                                                    subLocations.NAME
-                                                        .map(subLoc =>
-                                                            `<option value="${subLoc}">${subLoc}</option>`
-                                                        )
-                                                        .join("");
+    if (Object.keys(villages).length > 0) {
 
-                                            } else {
+      subLocationSelect.innerHTML = `
+        <div class="row g-2">
+          ${Object.entries(villages).map(([villageName, villageData]) => `
+            
+            <div class="col-12">
+              <label class="card p-3 rounded-3 shadow-sm 
+                            border village-card">
 
-                                                subLocationSelect.innerHTML =
-                                                    `<option value="">No sub-locations available</option>`;
+                <div class="d-flex align-items-center gap-3">
 
-                                            }
+                  <input type="radio"
+                         name="selectedVillage"
+                         class="form-check-input village-radio"
+                         value="${villageName}"
+                         data-distance="${villageData.distance || ''}"
+                         required>
 
-                                        });
+                  <div class="flex-grow-1">
+                    <div class="fw-bold text-dark">
+                      ${villageName}
+                    </div>
+
+                    <small class="text-secondary">
+                      <i class="bi bi-geo-alt"></i>
+                      ${villageData.distance || 'Distance unavailable'}
+                      from Block
+                    </small>
+                  </div>
+
+                  <span class="badge bg-success-subtle text-success">
+                    Village
+                  </span>
+
+                </div>
+              </label>
+            </div>
+
+          `).join('')}
+        </div>
+      `;
+
+    } else {
+
+      subLocationSelect.innerHTML = `
+        <div class="alert alert-warning">
+          No villages available
+        </div>
+      `;
+
+    }
+
+  });
+
+                                    
 
                                 } else {
 
@@ -268,6 +309,21 @@ function renderView(view, callback) {
             `;
         });
 }
+
+subLocationSelect.addEventListener('change', (e) => {
+
+  if (e.target.classList.contains('village-radio')) {
+
+    const villageName = e.target.value;
+    const distance = e.target.dataset.distance;
+
+    console.log('Village:', villageName);
+    console.log('Distance:', distance);
+
+  }
+
+});
+
 function setActiveNav(view) {
     document.querySelectorAll('.nav-btn[data-view]').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.view === view);
