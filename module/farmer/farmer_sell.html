@@ -1,14 +1,46 @@
 <div class="container-fluid py-4">
   <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
-    <div class="card-header bg-success text-white border-0 py-3 px-4">
-      <div class="d-flex align-items-center gap-3">
-        <div class="bg-white bg-opacity-25 rounded-circle p-2">
-          <i class="bi bi-basket2-fill fs-4"></i>
+   <div class="card-header bg-success text-white border-0 py-3 px-4">
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+        <div class="d-flex align-items-center gap-3">
+          <div class="bg-white bg-opacity-25 rounded-circle p-2">
+            <i class="bi bi-basket2-fill fs-4"></i>
+          </div>
+          <div>
+
+            <small class="opacity-75">Add your fresh harvest and connect with buyers</small>
+          </div>
         </div>
-        <div>
-          <!-- <h4 class="fw-bold mb-0">Sell Your Product</h4> -->
-          <small class="opacity-75">Add your fresh harvest and connect with buyers</small>
-        </div>
+
+        <!-- <div class="price-comparison">
+          <div id="priceComparisonProduct" class="price-comparison-product">Select a product to compare prices</div>
+          <div id="priceComparisonCarousel" class="carousel slide price-comparison-carousel"
+            data-bs-ride="carousel" data-bs-interval="5000">
+            <div class="carousel-inner">
+              <div class="carousel-item active">
+                <div class="price-comparison-slide">
+                  <span><i class="bi bi-graph-up-arrow me-1"></i>Market Price</span>
+                  <strong id="marketPriceValue">Select a product</strong>
+                </div>
+              </div>
+              <div class="carousel-item">
+                <div class="price-comparison-slide">
+                  <span><i class="bi bi-person-check me-1"></i>Your Price</span>
+                  <strong id="farmerPriceValue">Enter your price</strong>
+                  <small id="priceComparisonSummary">Your price will be compared with the market.</small>
+                </div>
+              </div>
+            </div>
+            <button class="carousel-control-prev" type="button" data-bs-target="#priceComparisonCarousel"
+              data-bs-slide="prev" aria-label="Show market price">
+              <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+            </button>
+            <button class="carousel-control-next" type="button" data-bs-target="#priceComparisonCarousel"
+              data-bs-slide="next" aria-label="Show your price">
+              <span class="carousel-control-next-icon" aria-hidden="true"></span>
+            </button>
+          </div>
+        </div> -->
       </div>
     </div>
 
@@ -110,41 +142,67 @@
 
       <div class="row g-4 mb-4">
 
-        <div class="col-lg-3 col-md-6">
-          <label class="form-label fw-semibold">
+        <div class="col-lg-4 col-md-6">
+          <label class="form-label fw-semibold d-block">
             <i class="bi bi-house-fill text-success me-1"></i>
             Farm Location
           </label>
-          <input type="text" class="form-control border-success-subtle" id="location" placeholder="Enter farm location">
+          <input type="hidden" id="location">
+          <button class="btn btn-outline-success border-success-subtle w-100" type="button" id="getLocationButton"
+            onclick="getCurrentLocation()" title="Use my current location" aria-label="Use my current location">
+            <i class="bi bi-geo-alt-fill me-1"></i>
+            Use Current Location
+          </button>
+          <div id="locationCoordinates" class="small text-muted mt-2" aria-live="polite">
+            Use your current location to enable city and block selection.
+          </div>
         </div>
 
-        <div class="col-lg-3 col-md-6">
+        <div class="col-lg-4 col-md-6">
           <label class="form-label fw-semibold">
             <i class="bi bi-buildings-fill text-primary me-1"></i>
             City
           </label>
-          <select class="form-select border-primary-subtle" id="farmer_city" onchange="onCityChange(this)">
+          <select class="form-select border-primary-subtle" id="farmer_city" onchange="onCityChange(this)" disabled>
             <option value="">Select City</option>
           </select>
         </div>
 
-        <div class="col-lg-3 col-md-6">
+        <div class="col-lg-4 col-md-6">
           <label class="form-label fw-semibold">
             <i class="bi bi-signpost-2-fill text-warning me-1"></i>
             Block Location
           </label>
-          <select class="form-select border-warning-subtle" id="block_location" onchange="onBlockChange(this)">
+          <select class="form-select border-warning-subtle" id="block_location" onchange="onBlockChange(this)" disabled>
             <option value="">Select Block</option>
           </select>
         </div>
 
-        <div class="col-lg-3 col-md-6">
-          <label class="form-label fw-semibold">
-            <i class="bi bi-shop-window text-danger me-1"></i>
-            Village Location
-          </label>
-          <div id="mandi_location">
-        </div>
+        <div class="col-12 col-xl-10 offset-xl-1">
+          <section class="village-location-panel" aria-labelledby="villageLocationHeading">
+            <div class="village-location-heading">
+              <span class="village-location-icon" aria-hidden="true">
+                <i class="bi bi-shop-window"></i>
+              </span>
+              <div>
+                <h6 id="villageLocationHeading" class="fw-bold text-success mb-0">Village Location</h6>
+                <small class="text-secondary">Choose a collection center and view its location on the map.</small>
+              </div>
+            </div>
+
+            <div class="row g-3 align-items-start">
+              <div class="col-12 col-lg-7">
+                <div id="collectionCenterMapMessage" class="collection-center-map-message" role="status" hidden></div>
+                <div id="collectionCenterMap" class="collection-center-map"
+                  role="region" aria-label="Map of collection centers" hidden></div>
+                <div id="collectionCenterRouteMessage" class="collection-center-map-message" role="status" hidden></div>
+              </div>
+              <div class="col-12 col-lg-5">
+                <div id="mandi_location">
+                </div>
+              </div>
+            </div>
+          </section>
         </div>
 
       </div>

@@ -181,3 +181,148 @@
   height: 20px;
   flex-shrink: 0;
 }
+
+.collection-center-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.village-location-panel {
+    padding: 1.25rem;
+    border: 1px solid #a8d5b5;
+    border-radius: 1rem;
+    background: linear-gradient(135deg, #f1fbf4 0%, #ffffff 75%);
+    box-shadow: 0 0.5rem 1.5rem rgba(25, 135, 84, 0.1);
+}
+
+.village-location-heading {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid #d5ecdc;
+}
+
+.village-location-icon {
+    width: 2.5rem;
+    height: 2.5rem;
+    flex: 0 0 2.5rem;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: #198754;
+    color: #ffffff;
+    font-size: 1.1rem;
+}
+
+.collection-center-card,
+.collection-center-more-card {
+    flex: 1 1 16rem;
+    max-width: 24rem;
+}
+
+.collection-center-card {
+    transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.collection-center-card:has(.form-check-input:checked) {
+    border: 2px solid #198754 !important;
+    background: #f0fbf3;
+    box-shadow: 0 0.25rem 0.75rem rgba(25, 135, 84, 0.16) !important;
+}
+
+.collection-center-card:hover {
+    border-color: #75bf8b !important;
+}
+
+.collection-center-more-card {
+    min-height: 5rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border: 1px dashed #198754;
+    background: #f8fff9;
+    color: #198754;
+    transition: background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.collection-center-more-card:hover {
+    background: #eaf7ef;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.collection-center-more-card:focus-visible {
+    outline: 2px solid #198754;
+    outline-offset: 2px;
+}
+
+.collection-center-map {
+    height: 420px;
+    border: 1px solid #cfe4d6;
+    border-radius: 0.75rem;
+    overflow: hidden;
+    z-index: 0;
+}
+
+.collection-center-map-message {
+    margin-top: 0.75rem;
+    color: #64748b;
+    font-size: 0.875rem;
+}
+
+.price-comparison {
+    flex: 0 1 27rem;
+    min-width: min(100%, 16rem);
+    margin-left: auto;
+}
+
+.price-comparison-product {
+    margin-bottom: 0.25rem;
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 0.8rem;
+    text-align: center;
+}
+
+.price-comparison-carousel {
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 0.75rem;
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.price-comparison-slide {
+    min-height: 5.25rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.15rem;
+    padding: 0.5rem 2.75rem;
+    text-align: center;
+}
+
+.price-comparison-slide strong {
+    font-size: 1.15rem;
+}
+
+.price-comparison-slide small {
+    color: rgba(255, 255, 255, 0.85);
+}
+
+.price-comparison-carousel .carousel-control-prev,
+.price-comparison-carousel .carousel-control-next {
+    width: 2.5rem;
+}
+
+@media (max-width: 575.98px) {
+    .village-location-panel {
+        padding: 0.85rem;
+    }
+
+    .collection-center-map {
+        height: 280px;
+    }
+}

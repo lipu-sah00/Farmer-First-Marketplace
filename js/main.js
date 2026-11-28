@@ -4,11 +4,14 @@ let state = {
     userRole: 'buyer',
     cartCount: 0,
     isMenuOpen: false,
+    currentLocation: null,
 };
 let alertTimer = null;
 let allProductCatList = []
 let allProducts = [];
 let userCart = [];
+let collectionCenterMap = null;
+let collectionCenterRoute = null;
 
 const pageContent = document.getElementById('pageContent');
 const nav = document.getElementById('mainNav');
@@ -84,6 +87,7 @@ function renderView(view, callback) {
         })
         .then((html) => {
             pageContent.innerHTML = html;
+            clearCollectionCenterMap();
             if (callback) {
                 callback();
             }
@@ -128,6 +132,20 @@ function renderView(view, callback) {
                     renderFarmerDashboard();
                 }
                 if (state.activeView === 'farmer_sell') {
+                    state.currentLocation = null;
+                    document.getElementById("price")?.addEventListener("input", updatePriceComparison);
+                    document.getElementById("unit")?.addEventListener("change", updatePriceComparison);
+                    updatePriceComparison();
+
+                    const priceCarouselElement = document.getElementById("priceComparisonCarousel");
+                    const PriceCarousel = window.bootstrap?.Carousel;
+                    if (priceCarouselElement && PriceCarousel) {
+                        PriceCarousel.getOrCreateInstance(priceCarouselElement, {
+                            interval: 5000,
+                            pause: "hover"
+                        }).cycle();
+                    }
+
                     Promise.all([
                         getMandiLocations(),
                         getProductPrice()
@@ -164,112 +182,26 @@ function renderView(view, callback) {
                         // =========================
 
                         if (locations?.length) {
-
-                            locationSelect.innerHTML = locations
+                            locationSelect.innerHTML = `<option value="">Select City</option>` + locations
                                 .map(loc =>
                                     `<option value="${loc.id}">${loc.name}</option>`
                                 )
                                 .join("");
-
-                            // Load first city data
-                            getMandiLocationById(locations[0].id).then((location) => {
-
-                                // =========================
-                                // Rural Blocks
-                                // =========================
-
-                                if (location?.Rural_block?.length) {
-
-                                    blockSelect.innerHTML = location.Rural_block
-                                        .map(block =>
-                                            `<option value="${block}">${block}</option>`
-                                        )
-                                        .join("");
-
-                                    // =========================
-                                    // Sub Mandi Locations
-                                    // =========================
-
-getSubMandiLocations(location.Rural_block[0])
-  .then((subLocations) => {
-
-    const villages = subLocations?.village || {};
-
-    if (Object.keys(villages).length > 0) {
-
-      subLocationSelect.innerHTML = `
-        <div class="row g-2">
-          ${Object.entries(villages).map(([villageName, villageData]) => `
-            
-            <div class="col-12">
-              <label class="card p-3 rounded-3 shadow-sm 
-                            border village-card">
-
-                <div class="d-flex align-items-center gap-3">
-
-                  <input type="radio"
-                         name="selectedVillage"
-                         class="form-check-input village-radio"
-                         value="${villageName}"
-                         data-distance="${villageData.distance || ''}"
-                         required>
-
-                  <div class="flex-grow-1">
-                    <div class="fw-bold text-dark">
-                      ${villageName}
-                    </div>
-
-                    <small class="text-secondary">
-                      <i class="bi bi-geo-alt"></i>
-                      ${villageData.distance || 'Distance unavailable'}
-                      from Block
-                    </small>
-                  </div>
-
-                  <span class="badge bg-success-subtle text-success">
-                    Village
-                  </span>
-
-                </div>
-              </label>
-            </div>
-
-          `).join('')}
-        </div>
-      `;
-
-    } else {
-
-      subLocationSelect.innerHTML = `
-        <div class="alert alert-warning">
-          No villages available
-        </div>
-      `;
-
-    }
-
-  });
-
-                                    
-
-                                } else {
-
-                                    blockSelect.innerHTML =
-                                        `<option value="">No blocks available</option>`;
-
-                                    subLocationSelect.innerHTML =
-                                        `<option value="">No sub-locations available</option>`;
-                                }
-
-                            });
+                            locationSelect.disabled = !state.currentLocation;
+                            blockSelect.innerHTML = `<option value="">Select Block</option>`;
+                            blockSelect.disabled = true;
+                            subLocationSelect.innerHTML =
+                                `<div class="small text-muted">Select a city and block to see collection centers.</div>`;
 
                         } else {
 
                             locationSelect.innerHTML =
                                 `<option value="">No locations available</option>`;
+                            locationSelect.disabled = true;
 
                             blockSelect.innerHTML =
                                 `<option value="">No blocks available</option>`;
+                            blockSelect.disabled = true;
 
                             subLocationSelect.innerHTML =
                                 `<option value="">No sub-locations available</option>`;
@@ -310,38 +242,368 @@ getSubMandiLocations(location.Rural_block[0])
         });
 }
 
-subLocationSelect.addEventListener('change', (e) => {
+// subLocationSelect.addEventListener('change', (e) => {
 
-  if (e.target.classList.contains('village-radio')) {
+//   if (e.target.classList.contains('village-radio')) {
 
-    const villageName = e.target.value;
-    const distance = e.target.dataset.distance;
+//     const villageName = e.target.value;
+//     const distance = e.target.dataset.distance;
 
-    console.log('Village:', villageName);
-    console.log('Distance:', distance);
+//     console.log('Village:', villageName);
+//     console.log('Distance:', distance);
 
-  }
+//   }
 
-});
+// });
 
 function setActiveNav(view) {
     document.querySelectorAll('.nav-btn[data-view]').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.view === view);
     });
 }
+
+function renderCollectionCenterCards(collectionCenters) {
+    const subLocationContainer = document.getElementById("mandi_location");
+    const isSingleCenter = collectionCenters && typeof collectionCenters === "object"
+        && ("geo_location" in collectionCenters || "name" in collectionCenters || "distance" in collectionCenters);
+    const centers = Array.isArray(collectionCenters)
+        ? collectionCenters
+        : isSingleCenter
+            ? [collectionCenters]
+            : Object.entries(collectionCenters || {}).map(([name, center]) => ({
+                ...center,
+                name: center?.name || name
+            }));
+    const orderedCenters = centers
+        .map((center, index) => {
+            const coordinates = getGeoCoordinates(center?.geo_location);
+            return {
+                center,
+                index,
+                coordinates,
+                distanceFromUser: coordinates && state.currentLocation
+                    ? getDistanceInKilometers(state.currentLocation, coordinates)
+                    : null
+            };
+        })
+        .sort((first, second) => {
+            if (first.distanceFromUser === null) {
+                return second.distanceFromUser === null ? first.index - second.index : 1;
+            }
+            if (second.distanceFromUser === null) {
+                return -1;
+            }
+            return first.distanceFromUser - second.distanceFromUser;
+        });
+
+    subLocationContainer.innerHTML = `
+        <div id="collectionCenterCards" class="collection-center-list">
+            ${orderedCenters.map(({ center, coordinates, distanceFromUser }, index) => {
+        const name = center?.name || "Collection Center";
+        const distance = distanceFromUser !== null
+            ? formatDistance(distanceFromUser)
+            : center?.distance
+                ? `Approx. ${center.distance}`
+                : "Distance unavailable";
+        const latitude = coordinates?.latitude ?? "";
+        const longitude = coordinates?.longitude ?? "";
+        const coordinateLabel = coordinates
+            ? `Lat ${latitude.toFixed(6)}, Lon ${longitude.toFixed(6)}`
+            : "";
+
+        return `
+                    <label class="card collection-center-card border-success-subtle rounded-3 shadow-sm cursor-pointer${index >= 5 ? " d-none collection-center-extra" : ""}">
+                        <div class="card-body p-2 d-flex align-items-start gap-2">
+                            <input type="radio"
+                                name="selectedCollectionCenter"
+                                class="form-check-input mt-1"
+                                value="${name}"
+                                onchange="selectCollectionCenter(this)"
+                                data-distance="${distance}"
+                                data-latitude="${latitude}"
+                                data-longitude="${longitude}"
+                                ${index === 0 ? "checked" : ""}
+                                required>
+                            <div class="small lh-sm">
+                                <div class="fw-semibold text-dark">${name}</div>
+                                <div class="text-secondary mt-1">
+                                    <i class="bi bi-signpost-2 me-1"></i>${distance}
+                                </div>
+                                ${coordinates ? `<div class="text-secondary">
+                                    <i class="bi bi-geo-alt me-1"></i>${coordinateLabel}
+                                </div>` : ""}
+                            </div>
+                        </div>
+                    </label>
+                `;
+    }).join("")}
+            ${orderedCenters.length > 5 ? `
+                <button class="collection-center-more-card rounded-3"
+                    type="button"
+                    aria-expanded="false"
+                    onclick="toggleCollectionCenterCards(this)">
+                    <i class="bi bi-three-dots fs-3" aria-hidden="true"></i>
+                    <span class="collection-center-more-label">Show ${orderedCenters.length - 5} more</span>
+                </button>
+            ` : ""}
+        </div>
+    `;
+    renderCollectionCenterMap(orderedCenters);
+    const selectedCenter = subLocationContainer.querySelector(
+        'input[name="selectedCollectionCenter"]:checked'
+    );
+    if (selectedCenter) {
+        selectCollectionCenter(selectedCenter);
+    }
+}
+
+function clearCollectionCenterMap() {
+    if (collectionCenterMap) {
+        collectionCenterMap.remove();
+        collectionCenterMap = null;
+    }
+    collectionCenterRoute = null;
+
+    const mapElement = document.getElementById("collectionCenterMap");
+    const messageElement = document.getElementById("collectionCenterMapMessage");
+    const routeMessageElement = document.getElementById("collectionCenterRouteMessage");
+    if (mapElement) {
+        mapElement.innerHTML = "";
+        mapElement.hidden = true;
+    }
+    if (messageElement) {
+        messageElement.textContent = "";
+        messageElement.hidden = true;
+    }
+    if (routeMessageElement) {
+        routeMessageElement.textContent = "";
+        routeMessageElement.hidden = true;
+    }
+}
+
+function selectCollectionCenter(input) {
+    const routeMessageElement = document.getElementById("collectionCenterRouteMessage");
+    if (!collectionCenterMap || !window.L || !routeMessageElement) {
+        return;
+    }
+
+    if (collectionCenterRoute) {
+        collectionCenterMap.removeLayer(collectionCenterRoute);
+        collectionCenterRoute = null;
+    }
+
+    const centerCoordinates = getGeoCoordinates([
+        input.dataset.latitude,
+        input.dataset.longitude
+    ]);
+    if (!state.currentLocation || !centerCoordinates) {
+        routeMessageElement.textContent =
+            "A path cannot be drawn because the selected center coordinates are unavailable.";
+        routeMessageElement.hidden = false;
+        return;
+    }
+
+    collectionCenterRoute = window.L.polyline([
+        [state.currentLocation.latitude, state.currentLocation.longitude],
+        [centerCoordinates.latitude, centerCoordinates.longitude]
+    ], {
+        color: "#0d6efd",
+        weight: 4,
+        opacity: 0.85
+    }).addTo(collectionCenterMap);
+
+    collectionCenterMap.fitBounds(collectionCenterRoute.getBounds().pad(0.15), {
+        maxZoom: 13
+    });
+    routeMessageElement.textContent =
+        `Straight-line path to ${input.value} is shown.`;
+    routeMessageElement.hidden = false;
+}
+
+function renderCollectionCenterMap(orderedCenters, centersLoaded = true, statusMessage = "") {
+    clearCollectionCenterMap();
+    const mapElement = document.getElementById("collectionCenterMap");
+    const messageElement = document.getElementById("collectionCenterMapMessage");
+    if (!mapElement || !messageElement) {
+        return;
+    }
+
+    const locatedCenters = orderedCenters.filter(({ coordinates }) => coordinates);
+    const userLocation = state.currentLocation;
+    const hasUserLocation = userLocation
+        && Number.isFinite(userLocation.latitude)
+        && Number.isFinite(userLocation.longitude);
+    if (!locatedCenters.length && !hasUserLocation) {
+        messageElement.textContent = "No collection center coordinates are available to show on the map.";
+        messageElement.hidden = false;
+        return;
+    }
+
+    const leaflet = window.L;
+    if (!leaflet) {
+        messageElement.textContent = "The map could not be loaded. Check your connection and try again.";
+        messageElement.hidden = false;
+        console.error("Leaflet failed to load; collection center map is unavailable.");
+        return;
+    }
+
+    mapElement.hidden = false;
+    collectionCenterMap = leaflet.map(mapElement);
+    leaflet.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(collectionCenterMap);
+
+    const markers = [];
+    if (hasUserLocation) {
+        const userMarker = leaflet.circleMarker(
+            [userLocation.latitude, userLocation.longitude],
+            {
+                radius: 8,
+                color: "#ffffff",
+                weight: 2,
+                fillColor: "#0d6efd",
+                fillOpacity: 1
+            }
+        ).addTo(collectionCenterMap);
+        const popup = document.createElement("div");
+        popup.textContent = "Your current location";
+        userMarker.bindPopup(popup);
+        markers.push(userMarker);
+    }
+
+    locatedCenters.forEach(({ center, coordinates, distanceFromUser }) => {
+        const marker = leaflet.marker([coordinates.latitude, coordinates.longitude])
+            .addTo(collectionCenterMap);
+        const popup = document.createElement("div");
+        const title = document.createElement("strong");
+        title.textContent = center?.name || "Collection Center";
+        popup.appendChild(title);
+
+        const distanceText = distanceFromUser !== null
+            ? formatDistance(distanceFromUser)
+            : center?.distance
+                ? `Approx. ${center.distance}`
+                : "Distance unavailable";
+        const distance = document.createElement("div");
+        distance.textContent = `Distance: ${distanceText}`;
+        popup.appendChild(distance);
+        marker.bindPopup(popup);
+        markers.push(marker);
+    });
+
+    if (markers.length === 1) {
+        const onlyPoint = hasUserLocation
+            ? userLocation
+            : locatedCenters[0].coordinates;
+        collectionCenterMap.setView(
+            [onlyPoint.latitude, onlyPoint.longitude],
+            13
+        );
+    } else {
+        collectionCenterMap.fitBounds(leaflet.featureGroup(markers).getBounds().pad(0.1), {
+            maxZoom: 13
+        });
+    }
+
+    const missingCoordinates = orderedCenters.length - locatedCenters.length;
+    const pinnedSummary = locatedCenters.length === 1
+        ? "1 collection center is pinned."
+        : `${locatedCenters.length} collection centers are pinned.`;
+    const missingSummary = missingCoordinates
+        ? ` ${missingCoordinates} center${missingCoordinates === 1 ? "" : "s"} lack coordinates.`
+        : "";
+    const userLocationSummary = hasUserLocation
+        ? "Blue dot shows your current location. "
+        : "";
+    messageElement.textContent = !centersLoaded && statusMessage
+        ? `${userLocationSummary}${statusMessage}`
+        : locatedCenters.length
+            ? `${userLocationSummary}${pinnedSummary}${missingSummary}`
+            : `${userLocationSummary}No collection center coordinates are available to pin.`;
+    messageElement.hidden = false;
+
+    requestAnimationFrame(() => collectionCenterMap?.invalidateSize());
+}
+
+function toggleCollectionCenterCards(button) {
+    const expanded = button.getAttribute("aria-expanded") !== "true";
+    document.querySelectorAll("#mandi_location .collection-center-extra")
+        .forEach(card => card.classList.toggle("d-none", !expanded));
+    button.setAttribute("aria-expanded", String(expanded));
+    button.querySelector(".collection-center-more-label").textContent =
+        expanded ? "Show fewer" : `Show ${document.querySelectorAll("#mandi_location .collection-center-extra").length} more`;
+}
+
+function getGeoCoordinates(geoLocation) {
+    const latitudeValue = Array.isArray(geoLocation)
+        ? geoLocation[0]
+        : geoLocation?.latitude ?? geoLocation?._lat;
+    const longitudeValue = Array.isArray(geoLocation)
+        ? geoLocation[1]
+        : geoLocation?.longitude ?? geoLocation?._long;
+
+    if (latitudeValue === undefined || latitudeValue === null || latitudeValue === ""
+        || longitudeValue === undefined || longitudeValue === null || longitudeValue === "") {
+        return null;
+    }
+
+    const latitude = Number(latitudeValue);
+    const longitude = Number(longitudeValue);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)
+        || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180
+        || (latitude === 0 && longitude === 0)) {
+        return null;
+    }
+
+    return { latitude, longitude };
+}
+
+function getDistanceInKilometers(origin, destination) {
+    const toRadians = (degrees) => degrees * Math.PI / 180;
+    const latitudeDifference = toRadians(destination.latitude - origin.latitude);
+    const longitudeDifference = toRadians(destination.longitude - origin.longitude);
+    const haversine = Math.sin(latitudeDifference / 2) ** 2
+        + Math.cos(toRadians(origin.latitude))
+        * Math.cos(toRadians(destination.latitude))
+        * Math.sin(longitudeDifference / 2) ** 2;
+
+    return 6371 * 2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine));
+}
+
+function formatDistance(distanceInKilometers) {
+    return distanceInKilometers < 1
+        ? `${Math.round(distanceInKilometers * 1000)} m`
+        : `${distanceInKilometers.toFixed(1)} km`;
+}
+
+//lipu
 async function loadSubLocations(block) {
     const subLocationSelect = document.getElementById("mandi_location");
+    if (state.currentLocation) {
+        renderCollectionCenterMap([], false, "Loading collection centers...");
+    } else {
+        clearCollectionCenterMap();
+    }
+
+    if (!state.currentLocation) {
+        subLocationSelect.innerHTML =
+            `<div class="small text-muted">Use your current location first.</div>`;
+        return;
+    }
 
     try {
         const subLocations = await getSubMandiLocations(block);
+        if (!state.currentLocation || document.getElementById("block_location")?.value !== block) {
+            return;
+        }
 
-        if (subLocations?.NAME?.length) {
-            subLocationSelect.innerHTML = subLocations.NAME
-                .map(name => `<option value="${name}">${name}</option>`)
-                .join("");
+        if (subLocations?.collection_center) {
+            renderCollectionCenterCards(subLocations.collection_center);
         } else {
             subLocationSelect.innerHTML =
-                `<option value="">No sub-locations available</option>`;
+                `<div class="alert alert-warning py-2 px-3 mb-0 small">No sub-locations available</div>`;
+            renderCollectionCenterMap([]);
         }
     } catch (err) {
         console.error(err);
@@ -350,31 +612,56 @@ async function loadSubLocations(block) {
     }
 }
 async function onCityChange(select) {
-    const location = await getMandiLocationById(select.value);
-
-    if (!location) return;
-
     const blockSelect = document.getElementById("block_location");
+    const subLocationSelect = document.getElementById("mandi_location");
+    const selectedCity = select.value;
 
-    if (location?.Rural_block?.length) {
-        blockSelect.innerHTML = location.Rural_block
-            .map(block => `<option value="${block}">${block}</option>`)
-            .join("");
-
-        await loadSubLocations(location.Rural_block[0]);
+    if (state.currentLocation) {
+        renderCollectionCenterMap([], false, "Select a block to see collection center pins.");
     } else {
-        blockSelect.innerHTML = `<option value="">No blocks available</option>`;
-        // Optional: Clear the sub-location dropdown as well
-        document.getElementById("mandi_location").innerHTML =
-            `<option value="">No sub-locations available</option>`;
+        clearCollectionCenterMap();
+    }
+    blockSelect.innerHTML = `<option value="">Select Block</option>`;
+    blockSelect.disabled = true;
+    subLocationSelect.innerHTML =
+        `<div class="small text-muted">Select a block to see collection centers.</div>`;
+
+    if (!state.currentLocation) {
+        select.value = "";
+        return;
+    }
+    if (!selectedCity) {
+        return;
     }
 
-    if (location.Rural_block?.length) {
-        await loadSubLocations(location.Rural_block[0]);
+    const location = await getMandiLocationById(selectedCity);
+    if (select.value !== selectedCity) {
+        return;
+    }
+
+    if (location?.Rural_block?.length) {
+        blockSelect.innerHTML = `<option value="">Select Block</option>` + location.Rural_block
+            .map(block => `<option value="${block}">${block}</option>`)
+            .join("");
+        blockSelect.disabled = false;
+    } else {
+        blockSelect.innerHTML = `<option value="">No blocks available</option>`;
+        subLocationSelect.innerHTML =
+            `<div class="small text-muted">No blocks available for this city.</div>`;
     }
 }
 
 async function onBlockChange(select) {
+    if (!select.value) {
+        if (state.currentLocation) {
+            renderCollectionCenterMap([], false, "Select a block to see collection center pins.");
+        } else {
+            clearCollectionCenterMap();
+        }
+        document.getElementById("mandi_location").innerHTML =
+            `<div class="small text-muted">Select a block to see collection centers.</div>`;
+        return;
+    }
     await loadSubLocations(select.value);
 }
 function footerFnCall(page) {
@@ -538,6 +825,94 @@ updateHeader();
 
 // farmer dashboard specific code
 
+function getCurrentLocation() {
+    const locationInput = document.getElementById("location");
+    const locationButton = document.getElementById("getLocationButton");
+    const coordinatesDisplay = document.getElementById("locationCoordinates");
+    const citySelect = document.getElementById("farmer_city");
+    const blockSelect = document.getElementById("block_location");
+    const subLocationSelect = document.getElementById("mandi_location");
+
+    if (!locationInput || !locationButton) {
+        return;
+    }
+
+    state.currentLocation = null;
+    clearCollectionCenterMap();
+    locationInput.value = "";
+    if (citySelect) {
+        citySelect.disabled = true;
+        citySelect.value = "";
+    }
+    if (blockSelect) {
+        blockSelect.disabled = true;
+        blockSelect.innerHTML = `<option value="">Select Block</option>`;
+    }
+    if (subLocationSelect) {
+        subLocationSelect.innerHTML =
+            `<div class="small text-muted">Use your current location first.</div>`;
+    }
+
+    if (!navigator.geolocation) {
+        if (coordinatesDisplay) {
+            coordinatesDisplay.textContent = "Location unavailable";
+        }
+        alert("Geolocation is not supported by this browser.");
+        return;
+    }
+
+    const originalButtonContent = locationButton.innerHTML;
+    locationButton.disabled = true;
+    locationButton.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span>';
+    if (coordinatesDisplay) {
+        coordinatesDisplay.textContent = "Getting current location...";
+    }
+
+    navigator.geolocation.getCurrentPosition(
+        (position) => {
+            const latitude = position.coords.latitude;
+            const longitude = position.coords.longitude;
+            state.currentLocation = { latitude, longitude };
+            renderCollectionCenterMap([], false, "Select a city and block to see collection center pins.");
+            locationInput.value = `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
+            if (coordinatesDisplay) {
+                coordinatesDisplay.innerHTML =
+                    '<i class="bi bi-crosshair me-1"></i>' +
+                    '<span class="fw-semibold">Latitude:</span> ' + latitude.toFixed(6) +
+                    '&nbsp;&nbsp;<span class="fw-semibold">Longitude:</span> ' + longitude.toFixed(6);
+            }
+            if (citySelect && citySelect.options.length > 1) {
+                citySelect.disabled = false;
+            }
+            locationButton.disabled = false;
+            locationButton.innerHTML = originalButtonContent;
+        },
+        (error) => {
+            let message = "Unable to get your current location.";
+
+            if (error.code === 1) {
+                message = "Location permission was denied. Please allow location access and try again.";
+            } else if (error.code === 2) {
+                message = "Your current location is unavailable.";
+            } else if (error.code === 3) {
+                message = "Getting your location timed out. Please try again.";
+            }
+
+            alert(message);
+            if (coordinatesDisplay) {
+                coordinatesDisplay.textContent = "Location unavailable";
+            }
+            locationButton.disabled = false;
+            locationButton.innerHTML = originalButtonContent;
+        },
+        {
+            enableHighAccuracy: true,
+            timeout: 10000,
+            maximumAge: 300000
+        }
+    );
+}
+
 async function addProduct() {
     const product = {
         name: document.getElementById("productName").value,
@@ -551,7 +926,9 @@ async function addProduct() {
         // image: document.getElementById("image").files?.[0]?.name || "",
         farmer_city: document.getElementById("farmer_city").value,
         block_location: document.getElementById("block_location").value,
-        mandi_location: document.getElementById("mandi_location").value
+        mandi_location: document.querySelector('input[name="selectedCollectionCenter"]:checked')?.value
+            || document.querySelector('input[name="selectedVillage"]:checked')?.value
+            || ""
     };
 
     const fieldNames = {
@@ -1557,6 +1934,7 @@ function onProductSelect(select) {
     if (!categoryObj) {
         productName.innerHTML = '<option value="">No products available</option>';
         price.value = "";
+        updatePriceComparison();
         return;
     }
 
@@ -1576,6 +1954,7 @@ function onProductSelect(select) {
     if (firstProduct) {
         price.value = firstProduct.dataset.price;
     }
+    updatePriceComparison();
 }
 
 function onProductNameSelect(select) {
@@ -1583,6 +1962,64 @@ function onProductNameSelect(select) {
     const price = document.getElementById("price");
 
     price.value = selectedOption.dataset.price || "";
+    updatePriceComparison();
+}
+
+function updatePriceComparison() {
+    const categorySelect = document.getElementById("category");
+    const productSelect = document.getElementById("productName");
+    const priceInput = document.getElementById("price");
+    const unitSelect = document.getElementById("unit");
+    const productDisplay = document.getElementById("priceComparisonProduct");
+    const marketPriceDisplay = document.getElementById("marketPriceValue");
+    const farmerPriceDisplay = document.getElementById("farmerPriceValue");
+    const summaryDisplay = document.getElementById("priceComparisonSummary");
+
+    if (!productSelect || !priceInput || !productDisplay || !marketPriceDisplay
+        || !farmerPriceDisplay || !summaryDisplay) {
+        return;
+    }
+
+    const productName = productSelect.value;
+    const selectedOption = productSelect.options[productSelect.selectedIndex];
+    const marketPriceValue = selectedOption?.dataset.price;
+    const marketPrice = marketPriceValue === undefined || marketPriceValue === ""
+        ? NaN
+        : Number(marketPriceValue);
+    const farmerPrice = priceInput.value === "" ? NaN : Number(priceInput.value);
+    const unit = unitSelect?.value || "unit";
+    const formatAmount = value => new Intl.NumberFormat("en-IN", {
+        maximumFractionDigits: 2
+    }).format(value);
+
+    if (!productName) {
+        productDisplay.textContent = categorySelect?.value
+            ? "Choose a product to compare prices"
+            : "Select a product to compare prices";
+        marketPriceDisplay.textContent = "Select a product";
+        farmerPriceDisplay.textContent = "Enter your price";
+        summaryDisplay.textContent = "Your price will be compared with the market.";
+        return;
+    }
+
+    productDisplay.textContent = productName;
+    marketPriceDisplay.textContent = Number.isFinite(marketPrice)
+        ? `₹${formatAmount(marketPrice)} / ${unit}`
+        : "Market price unavailable";
+    farmerPriceDisplay.textContent = Number.isFinite(farmerPrice)
+        ? `₹${formatAmount(farmerPrice)} / ${unit}`
+        : "Enter your price";
+
+    if (!Number.isFinite(marketPrice)) {
+        summaryDisplay.textContent = "No market reference is available for this product.";
+    } else if (!Number.isFinite(farmerPrice)) {
+        summaryDisplay.textContent = "Enter your price to compare it with the market.";
+    } else {
+        const difference = farmerPrice - marketPrice;
+        summaryDisplay.textContent = Math.abs(difference) < 0.005
+            ? "Your price matches the market price."
+            : `Your price is ₹${formatAmount(Math.abs(difference))} ${difference > 0 ? "above" : "below"} the market price.`;
+    }
 }
 
 function mapProductImage(productName) {
