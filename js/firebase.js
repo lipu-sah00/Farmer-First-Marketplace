@@ -839,35 +839,143 @@ export async function getProductPrice() {
     }
 
     showLoader();
-
     try {
-
-
         const querySnapshot = await getDocs(collection(db, "Product_price"));
 
         return querySnapshot.docs.map((doc) => ({
             id: doc.id,
             ...doc.data()
         }));
-
-
-
-
-
-
-
-
-
-
-
-
-
     } catch (error) {
         const msg = getAuthErrorMessage(error.code);
         showAlert(msg, 'error', 2000);
     } finally {
         hideLoader();
     }
+}
+
+export async function addProductReview(productId, reviewData) {
+    const user = auth.currentUser;
+
+    if (!user) {
+        throw new Error('You must be logged in to add a review.');
+    }
+
+    if (!productId) {
+        throw new Error('Product ID is required.');
+    }
+
+    if (!reviewData) {
+        throw new Error('Review data is required.');
+    }
+
+    if (!reviewData.rating || Number(reviewData.rating) < 1 || Number(reviewData.rating) > 5) {
+        throw new Error('Rating must be between 1 and 5.');
+    }
+
+    if (!reviewData.review || !reviewData.review.trim()) {
+        throw new Error('Review is required.');
+    }
+
+    const productRef = doc(db, 'products', productId);
+    const productSnapshot = await getDoc(productRef);
+
+    if (!productSnapshot.exists()) {
+        throw new Error('Product not found.');
+    }
+
+    const reviewRef = doc(collection(db, 'products', productId, 'reviews'));
+
+    await setDoc(reviewRef, {
+        userId: user.uid,
+        orderId: reviewData.orderId || '',
+        rating: Number(reviewData.rating),
+        review: reviewData.review.trim(),
+        createdAt: new Date()
+    });
+
+    return true;
+}
+
+export async function getFarmerProductReviews() {
+    const user = auth.currentUser;
+
+    if (!user) {
+        throw new Error('You must be logged in to view reviews.');
+    }
+
+    const productsQuery = query(
+        collection(db, 'products'),
+        where('ownerUid', '==', user.uid)
+    );
+
+    const productsSnapshot = await getDocs(productsQuery);
+
+    const reviews = [];
+
+    for (const productDoc of productsSnapshot.docs) {
+        const productData = productDoc.data();
+
+        const reviewsSnapshot = await getDocs(
+            collection(db, 'products', productDoc.id, 'reviews')
+        );
+
+        reviewsSnapshot.forEach(reviewDoc => {
+            reviews.push({
+                id: reviewDoc.id,
+                productId: productDoc.id,
+                productName: productData.name || '',
+                ...reviewDoc.data()
+            });
+        });
+    }
+
+    return reviews;
+}
+
+
+
+
+export async function getFarmerProductsWithReview(showall = false) {
+    const user = auth.currentUser;
+
+    if (!user) {
+        throw new Error('You must be logged in to view products.');
+    }
+
+    let productsQuery = query(
+        collection(db, 'products'),
+        where('ownerUid', '==', user.uid)
+    );
+
+    if (showall) {
+        productsQuery = query(collection(db, 'products'));
+    }
+
+    const snapshot = await getDocs(productsQuery);
+
+    const products = await Promise.all(
+        snapshot.docs.map(async (productDoc) => {
+            const productData = productDoc.data();
+
+            const reviewsSnapshot = await getDocs(
+                collection(db, 'products', productDoc.id, 'reviews')
+            );
+
+            const reviews = reviewsSnapshot.docs.map(reviewDoc => ({
+                id: reviewDoc.id,
+                ...reviewDoc.data()
+            }));
+
+            return {
+                id: productDoc.id,
+                ...productData,
+                reviews: reviews
+            };
+        })
+    );
+
+    return products;
 }
 
 
@@ -892,3 +1000,5 @@ window.getSubMandiLocations = getSubMandiLocations;
 window.deleteFarmerProduct = deleteFarmerProduct;
 window.updateFarmerProduct = updateFarmerProduct;
 window.getProductPrice = getProductPrice;
+window.addProductReview = addProductReview;
+window.getFarmerProductReviews = getFarmerProductReviews;

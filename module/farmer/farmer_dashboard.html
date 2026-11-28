@@ -1,43 +1,100 @@
-<!-- <section class="content-card dashboard-header">
-  <h2>🌾 Farmer Dashboard</h2>
-  <p>Track sales, revenue, and manage your product listings.</p>
-</section> -->
+<div class="accordion" id="dashboardAccordion">
 
-<!-- Revenue Summary -->
-<section class="stats-grid">
+  <!-- Revenue -->
+  <div class="accordion-item border-0 shadow-sm mb-2">
+    <h2 class="accordion-header">
+      <button class="accordion-button fw-semibold py-2" type="button" data-bs-toggle="collapse"
+        data-bs-target="#revenueCollapse" aria-expanded="true" aria-controls="revenueCollapse">
+        <i class="bi bi-bar-chart-fill text-success me-2"></i>
+        Revenue Summary
+      </button>
+    </h2>
 
-  <div class="stat-card">
-    <div class="icon">💰</div>
-    <div>
-      <span>Total Revenue</span>
-      <h2 id="totalRevenue">₹0</h2>
+    <div id="revenueCollapse" class="accordion-collapse collapse show">
+
+      <div class="accordion-body p-2">
+        <div class="row g-2">
+
+          <!-- Total Revenue -->
+          <div class="col-12 col-md-4">
+            <div class="card border-0 bg-light">
+              <div class="card-body py-2 d-flex align-items-center gap-2">
+                <i class="bi bi-currency-rupee fs-4 text-success"></i>
+                <div>
+                  <small class="text-muted d-block">Total Revenue</small>
+                  <h5 id="totalRevenue" class="mb-0">₹0</h5>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Monthly Revenue -->
+          <div class="col-12 col-md-4">
+            <div class="card border-0 bg-light">
+              <div class="card-body py-2">
+                <div class="d-flex align-items-center mb-1">
+                  <i class="bi bi-calendar3 text-primary me-2"></i>
+                  <small class="text-muted">Monthly Revenue</small>
+                </div>
+                <ul id="monthlyRevenue" class="list-unstyled mb-0 small"></ul>
+              </div>
+            </div>
+          </div>
+
+          <!-- Yearly Revenue -->
+          <div class="col-12 col-md-4">
+            <div class="card border-0 bg-light">
+              <div class="card-body py-2">
+                <div class="d-flex align-items-center mb-1">
+                  <i class="bi bi-graph-up-arrow text-info me-2"></i>
+                  <small class="text-muted">Yearly Revenue</small>
+                </div>
+                <ul id="yearlyRevenue" class="list-unstyled mb-0 small"></ul>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
     </div>
   </div>
 
-  <div class="stat-card">
-    <div class="icon">📅</div>
-    <div>
-      <span>Monthly Revenue</span>
-      <ul id="monthlyRevenue"></ul>
+  <!-- Products -->
+  <div class="accordion-item border-0 shadow-sm">
+    <h2 class="accordion-header">
+      <button class="accordion-button fw-semibold py-2 collapsed" type="button" data-bs-toggle="collapse"
+        data-bs-target="#productsCollapse" aria-expanded="false" aria-controls="productsCollapse">
+        <i class="bi bi-box-seam-fill text-success me-2"></i>
+        Your Products
+      </button>
+    </h2>
+
+    <div id="productsCollapse" class="accordion-collapse collapse">
+
+      <div class="accordion-body p-2">
+        <div id="farmerProducts" class="row g-2"></div>
+      </div>
+
     </div>
   </div>
 
-  <div class="stat-card">
-    <div class="icon">📈</div>
-    <div>
-      <span>Yearly Revenue</span>
-      <ul id="yearlyRevenue"></ul>
+  <!-- Review -->
+  <div class="accordion-item border-0 shadow-sm">
+    <h2 class="accordion-header">
+      <button class="accordion-button fw-semibold py-2 collapsed" type="button" data-bs-toggle="collapse"
+        data-bs-target="#reviewCollapse" aria-expanded="false" aria-controls="reviewCollapse">
+        <i class="bi bi-star-fill text-warning me-2"></i>
+        Products Review
+      </button>
+    </h2>
+
+    <div id="reviewCollapse" class="accordion-collapse collapse">
+      <div class="accordion-body p-2">
+        <div id="buyerReview" class="row g-2">
+          Review here ....
+        </div>
+      </div>
     </div>
   </div>
 
-</section>
-
-<!-- Products -->
-<section class="product-content-card">
-  <div class="section-title">
-    <h3>🌱 Your Products</h3>
-    <!-- <span id="productCount">0 Products</span> -->
-  </div>
-  <div id="farmerProducts" class="products-grid"></div>
-  </div>
-</section>
+</div>

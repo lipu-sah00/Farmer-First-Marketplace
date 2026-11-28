@@ -539,7 +539,7 @@ async function addProduct() {
     }
 }
 
-async function renderFarmerDashboard() {
+async function renderFarmerDashboard2() {
     const productsContainer = document.getElementById('farmerProducts');
     const totalRevenueEl = document.getElementById('totalRevenue');
     const monthlyRevenueEl = document.getElementById('monthlyRevenue');
@@ -554,6 +554,12 @@ async function renderFarmerDashboard() {
     try {
         const products = await window.getFarmerProducts();
         const revenue = await window.getFarmerRevenueSummary();
+        const reviews = await getFarmerProductReviews();
+
+        console.log(reviews);
+        //show review in this id id="buyerReview"  use bootstrap design 
+        //call all api parrllally
+
 
         if (products.length === 0) {
             productsContainer.innerHTML = `
@@ -661,6 +667,201 @@ async function renderFarmerDashboard() {
         hideLoader();
     }
 }
+async function renderFarmerDashboard() {
+    const productsContainer = document.getElementById('farmerProducts');
+    const totalRevenueEl = document.getElementById('totalRevenue');
+    const monthlyRevenueEl = document.getElementById('monthlyRevenue');
+    const yearlyRevenueEl = document.getElementById('yearlyRevenue');
+    const buyerReviewEl = document.getElementById('buyerReview');
+
+    if (!productsContainer || !totalRevenueEl || !monthlyRevenueEl || !yearlyRevenueEl) {
+        return;
+    }
+
+    showLoader();
+
+    try {
+        // Call all APIs in parallel
+        const [products, revenue, reviews] = await Promise.all([
+            window.getFarmerProducts(),
+            window.getFarmerRevenueSummary(),
+            getFarmerProductReviews()
+        ]);
+
+        console.log('Reviews:', reviews);
+
+        // =========================
+        // Products
+        // =========================
+        if (products.length === 0) {
+            productsContainer.innerHTML = `
+                <div class="text-center py-4">
+                    <i class="bi bi-box-seam fs-1 text-muted"></i>
+                    <p class="mt-2 text-muted">No products added yet.</p>
+                </div>
+            `;
+        } else {
+            productsContainer.innerHTML = products.map((product) => `
+                <div class="farmer-product-card">
+                    <div class="product-actions">
+                        <button
+                            type="button"
+                            class="edit-product-btn"
+                            onclick="editProduct('${product.id}')"
+                            title="Edit product">
+                            <i class="bi bi-pencil-square"></i>
+                        </button>
+                        <button
+                            type="button"
+                            class="delete-product-btn"
+                            onclick="deleteProduct('${product.id}')"
+                            title="Delete product">
+                            <i class="bi bi-trash3"></i>
+                        </button>
+                    </div>
+
+                    <div class="product-icon">
+                        <i class="bi bi-basket2"></i>
+                    </div>
+
+                    <h6 class="product-name" title="${product.name}">
+                        ${product.name}
+                    </h6>
+
+                    <div class="product-info">
+                        <div>
+                            <i class="bi bi-tags"></i>
+                            <span>${product.category || 'N/A'}</span>
+                        </div>
+                        <div>
+                            <i class="bi bi-currency-rupee"></i>
+                            <span>₹${product.price}</span>
+                        </div>
+                        <div>
+                            <i class="bi bi-box"></i>
+                            <span>${product.quantity} ${product.unit || ''}</span>
+                        </div>
+                        <div>
+                            <i class="bi bi-geo-alt"></i>
+                            <span title="${product.location || 'N/A'}">
+                                ${product.location || 'N/A'}
+                            </span>
+                        </div>
+                        <div>
+                            <i class="bi bi-calendar-event"></i>
+                            <span>${product.harvestDate || 'N/A'}</span>
+                        </div>
+                    </div>
+
+                    ${product.description ? `
+                        <p class="product-description" title="${product.description}">
+                            ${product.description}
+                        </p>
+                    ` : ''}
+                </div>
+            `).join('');
+        }
+
+        // =========================
+        // Revenue
+        // =========================
+        totalRevenueEl.textContent = `₹${revenue.totalRevenue.toFixed(2)}`;
+
+        monthlyRevenueEl.innerHTML = revenue.monthly.length > 0
+            ? revenue.monthly.map(item =>
+                `<li>${item.month}: ₹${item.total.toFixed(2)}</li>`
+            ).join('')
+            : '<li>No monthly revenue yet.</li>';
+
+        yearlyRevenueEl.innerHTML = revenue.yearly.length > 0
+            ? revenue.yearly.map(item =>
+                `<li>${item.year}: ₹${item.total.toFixed(2)}</li>`
+            ).join('')
+            : '<li>No yearly revenue yet.</li>';
+
+        // =========================
+        // Buyer Reviews
+        // =========================
+        if (buyerReviewEl) {
+            if (!reviews || reviews.length === 0) {
+                buyerReviewEl.innerHTML = `
+                    <div class="text-center py-4">
+                        <i class="bi bi-chat-square-text fs-1 text-muted"></i>
+                        <p class="mt-2 mb-0 text-muted">
+                            No reviews received yet.
+                        </p>
+                    </div>
+                `;
+            } else {
+                buyerReviewEl.innerHTML = reviews.map(review => {
+                    const rating = Number(review.rating) || 0;
+                    const stars = Array.from({ length: 5 }, (_, index) =>
+                        index < rating
+                            ? '<i class="bi bi-star-fill text-warning"></i>'
+                            : '<i class="bi bi-star text-muted"></i>'
+                    ).join('');
+
+                    return `
+                        <div class="card border-0 shadow-sm mb-2">
+                            <div class="card-body py-3">
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <div>
+                                        <h6 class="mb-1 fw-semibold">
+                                            <i class="bi bi-person-circle text-success me-1"></i>
+                                            ${review.buyerName || 'Buyer'}
+                                        </h6>
+
+                                        <small class="text-muted">
+                                            ${review.productName || 'Product'}
+                                        </small>
+                                    </div>
+
+                                    <div class="small">
+                                        ${stars}
+                                    </div>
+                                </div>
+
+                                <p class="mb-0 mt-2 text-secondary">
+                                    ${review.review || review.comment || 'No review message.'}
+                                </p>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+    } catch (error) {
+        console.error('Failed to load farmer dashboard data:', error);
+
+        productsContainer.innerHTML = `
+            <div class="text-center py-4">
+                <i class="bi bi-exclamation-circle fs-1 text-danger"></i>
+                <p class="mt-2 text-danger">
+                    Unable to load products at this time.
+                </p>
+            </div>
+        `;
+
+        totalRevenueEl.textContent = '₹0';
+        monthlyRevenueEl.innerHTML = '<li>Unable to load data.</li>';
+        yearlyRevenueEl.innerHTML = '<li>Unable to load data.</li>';
+
+        if (buyerReviewEl) {
+            buyerReviewEl.innerHTML = `
+                <div class="text-center py-4">
+                    <i class="bi bi-exclamation-circle fs-1 text-danger"></i>
+                    <p class="mt-2 text-danger">
+                        Unable to load reviews.
+                    </p>
+                </div>
+            `;
+        }
+    } finally {
+        hideLoader();
+    }
+}
+
 async function deleteProduct(productId) {
     const confirmed = confirm('Are you sure you want to delete this product?');
     if (!confirmed) {
@@ -860,14 +1061,10 @@ async function renderMyCart() {
                             My Cart
                         </h3>
 
-                        <span>
-                            ${cart.length} item${cart.length > 1 ? 's' : ''}
-                        </span>
+                       
                     </div>
 
-                    <div class="cart-item-count">
-                        ${cart.length}
-                    </div>
+                  
 
                 </div>
 
@@ -971,6 +1168,8 @@ async function renderMyCart() {
 
 function handleCheckout(productId, totalPrice, itemCount) {
     renderView('confirm_order', () => {
+        document.getElementById('confirmProductId').innerHTML = productId;
+
         const totalPriceElement =
             document.getElementById('confirmGrandTotal');
 
@@ -1052,8 +1251,8 @@ async function placeOrder() {
         summary: {
             totalItems: Number(totalItems),
             grandTotal: grandTotal
-        }
-
+        },
+        productId: document.getElementById('confirmProductId')?.textContent.trim() || null
     };
 
     await saveOrder(order)
@@ -1076,8 +1275,8 @@ async function renderOrders() {
     try {
         const orders = await getOrders();
         orders[0].status = 'delivered';
-        orders[1].status = 'cancelled'
-        orders[2].status = 'shipped'
+        // orders[1].status = 'cancelled'
+        // orders[2].status = 'shipped'
 
         if (!orders.length) {
             ordersContainer.innerHTML = `
@@ -1095,75 +1294,87 @@ async function renderOrders() {
             return;
         }
         ordersContainer.innerHTML = `
-            <div class="row g-3">
-                ${orders.map(order => `
-                    <div class="col-xl-3 col-lg-4 col-md-6 col-12">
-                        <div class="order-card h-100">
-                            <div class="order-card-header">
-                                <div>
-                                    <small class="order-label">ORDER</small>
-                                    <h6 class="order-id mb-0">#${order.id}</h6>
-                                </div>
-                                <span class="order-status ${getOrderStatusClass(order.status)}">
-                                    <i class="bi bi-circle-fill"></i>
-                                    ${order.status || "Pending"}
-                                </span>
+    <div class="row g-3">
+        ${orders.map(order => `
+            <div class="col-xl-3 col-lg-4 col-md-6 col-12">
+                <div class="order-card h-100 d-flex flex-column">
+                    <div class="order-card-header">
+                        <div>
+                            <small class="order-label">ORDER</small>
+                            <h6 class="order-id mb-0">#${order.id}</h6>
+                        </div>
+                        <span class="order-status ${getOrderStatusClass(order.status)}">
+                            <i class="bi bi-circle-fill"></i>
+                            ${order.status || "Pending"}
+                        </span>
+                    </div>
+
+                    <div class="order-divider"></div>
+
+                    <div class="order-info flex-grow-1">
+                        <div class="order-info-item">
+                            <div class="order-icon">
+                                <i class="bi bi-person"></i>
                             </div>
-                            <div class="order-divider"></div>
-                            <div class="order-info">
-                                <div class="order-info-item">
-                                    <div class="order-icon">
-                                        <i class="bi bi-person"></i>
-                                    </div>
-                                    <div>
-                                        <small>Delivery To</small>
-                                        <p>${order.delivery?.name || "N/A"}</p>
-                                    </div>
-                                </div>
-                                <div class="order-info-item">
-                                    <div class="order-icon">
-                                        <i class="bi bi-geo-alt"></i>
-                                    </div>
-                                    <div>
-                                        <small>Address</small>
-                                        <p>
-                                            ${order.delivery?.address || "N/A"},
-                                            ${order.delivery?.city || ""},
-                                            ${order.delivery?.state || ""}
-                                            - ${order.delivery?.pincode || ""}
-                                        </p>
-                                    </div>
-                                </div>
-                                <div class="order-info-item">
-                                    <div class="order-icon">
-                                        <i class="bi bi-credit-card"></i>
-                                    </div>
-                                    <div>
-                                        <small>Payment</small>
-                                        <p>${order.payment?.method || "N/A"}</p>
-                                    </div>
-                                </div>
+                            <div>
+                                <small>Delivery To</small>
+                                <p>${order.delivery?.name || "N/A"}</p>
                             </div>
-                            <div class="order-summary">
-                                <div>
-                                    <small>Items</small>
-                                    <strong>
-                                        <i class="bi bi-bag me-1"></i>
-                                        ${order.summary?.totalItems || 0}
-                                    </strong>
-                                </div>
-                                <div class="text-end">
-                                    <small>Total Amount</small>
-                                    <strong class="order-total">
-                                        ₹${Number(order.summary?.grandTotal || 0).toFixed(2)}
-                                    </strong>
-                                </div>
+                        </div>
+
+                        <div class="order-info-item">
+                            <div class="order-icon">
+                                <i class="bi bi-geo-alt"></i>
+                            </div>
+                            <div>
+                                <small>Address</small>
+                                <p>
+                                    ${order.delivery?.address || "N/A"},
+                                    ${order.delivery?.city || ""},
+                                    ${order.delivery?.state || ""}
+                                    - ${order.delivery?.pincode || ""}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="order-info-item">
+                            <div class="order-icon">
+                                <i class="bi bi-credit-card"></i>
+                            </div>
+                            <div>
+                                <small>Payment</small>
+                                <p>${order.payment?.method || "N/A"}</p>
                             </div>
                         </div>
                     </div>
-                `).join("")}
+
+                    <div class="order-summary">
+                        <div>
+                            <small>Items</small>
+                            <strong>
+                                <i class="bi bi-bag me-1"></i>
+                                ${order.summary?.totalItems || 0}
+                            </strong>
+                        </div>
+                        <div class="text-end">
+                            <small>Total Amount</small>
+                            <strong class="order-total">
+                                ₹${Number(order.summary?.grandTotal || 0).toFixed(2)}
+                            </strong>
+                        </div>
+                    </div>
+
+                <button class="btn btn-success btn-sm w-100 mt-3"
+                onclick="openReviewModal('${order.id}','${order.productId}')">
+                <i class="bi bi-star-fill me-1"></i>
+                Review Order
+            </button>
+            
+                </div>
             </div>
-        `;
+        `).join("")}
+    </div>
+`;
     } catch (error) {
         console.error(error);
         ordersContainer.innerHTML = `
@@ -1332,12 +1543,140 @@ function mapProductImage(productName) {
             return "assets/product_image/banana.webp";
         case "carrot":
             return "assets/product_image/carrot.webp";
-        case "gauva":
+        case "guava":
             return "assets/product_image/gauva.webp";
+        case "potato":
+            return "assets/product_image/potato.webp";
+        case "mango":
+            return "assets/product_image/mango.webp";
         default:
             return "assets/img2.jpg";
     }
 }
+
+
+let selectedOrderId = null;
+let selectedProductId = null;
+let selectedRating = 0;
+
+function openReviewModal(orderId, productId) {
+    selectedOrderId = orderId;
+    selectedProductId = productId;
+    selectedRating = 0;
+
+    document.getElementById("reviewOrderId").textContent = `Order #${orderId}`;
+    document.getElementById("reviewText").value = "";
+    document.getElementById("reviewCharCount").textContent = "0";
+    document.getElementById("ratingText").textContent = "Select a rating";
+
+    document.querySelectorAll(".review-star").forEach(star => {
+        star.classList.remove("bi-star-fill");
+        star.classList.add("bi-star");
+    });
+
+    const modal = new bootstrap.Modal(
+        document.getElementById("reviewModal")
+    );
+
+    modal.show();
+}
+
+document.querySelectorAll(".review-star").forEach(star => {
+    star.addEventListener("click", function () {
+        selectedRating = Number(this.dataset.rating);
+
+        document.querySelectorAll(".review-star").forEach(item => {
+            const rating = Number(item.dataset.rating);
+
+            if (rating <= selectedRating) {
+                item.classList.remove("bi-star");
+                item.classList.add("bi-star-fill");
+            } else {
+                item.classList.remove("bi-star-fill");
+                item.classList.add("bi-star");
+            }
+        });
+
+        const ratingLabels = {
+            1: "Poor",
+            2: "Fair",
+            3: "Good",
+            4: "Very Good",
+            5: "Excellent"
+        };
+
+        document.getElementById("ratingText").textContent =
+            ratingLabels[selectedRating];
+    });
+});
+
+document.getElementById("reviewText").addEventListener("input", function () {
+    document.getElementById("reviewCharCount").textContent = this.value.length;
+});
+
+document.getElementById("submitReviewBtn").addEventListener("click", async function () {
+    const review = document.getElementById("reviewText").value.trim();
+
+    if (selectedRating === 0) {
+        showAlert("Please select a rating.", "warning");
+        return;
+    }
+
+    if (!review) {
+        showAlert("Please write a review.", "warning");
+        return;
+    }
+
+    if (!selectedProductId) {
+        showAlert("Product ID is missing.", "danger");
+        return;
+    }
+
+    const reviewData = {
+        orderId: selectedOrderId,
+        productId: selectedProductId,
+        rating: selectedRating,
+        review: review,
+        createdAt: new Date().toISOString()
+    };
+
+    try {
+        const submitButton = document.getElementById("submitReviewBtn");
+
+        submitButton.disabled = true;
+        submitButton.innerHTML = `
+            <span class="spinner-border spinner-border-sm me-1"></span>
+            Submitting...
+        `;
+
+        console.log("Review:", reviewData);
+
+        await addProductReview(selectedProductId, reviewData);
+
+        bootstrap.Modal.getInstance(
+            document.getElementById("reviewModal")
+        ).hide();
+
+        showAlert("Thank you for your review!", "success");
+
+    } catch (error) {
+        console.error("Review submission error:", error);
+
+        showAlert(
+            error.message || "Failed to submit review.",
+            "danger"
+        );
+
+    } finally {
+        const submitButton = document.getElementById("submitReviewBtn");
+
+        submitButton.disabled = false;
+        submitButton.innerHTML = `
+            <i class="bi bi-send-fill me-1"></i>
+            Submit Review
+        `;
+    }
+});
 
 // farmer registration form submission
 function openFarmerRegisterModal() {

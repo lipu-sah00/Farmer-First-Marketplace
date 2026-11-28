@@ -1642,3 +1642,43 @@ section li {
   font-size: 13px;
   margin-bottom: 15px;
 }
+
+html {
+  scrollbar-width: 9px;
+  scrollbar-color: #198754 #f8f9fa;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f8f9fa;
+}
+
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #198754, #20c997);
+  border-radius: 10px;
+  border: 1px solid #f8f9fa;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #146c43, #198754);
+}
+
+.review-stars {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.review-star {
+  font-size: 32px;
+  color: #ffc107;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.review-star:hover {
+  transform: scale(1.15);
+}
